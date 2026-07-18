@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attendance Tracker — Stay above 75%</title>
+  <meta name="description" content="A simple offline attendance tracker for college students to stay above 75%." />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="container header-inner">
+      <div>
+        <h1>Attendance Tracker</h1>
+        <p class="subtitle">Stay above 75%</p>
+      </div>
+      <button id="addSubjectBtn" class="btn btn-primary">+ Add Subject</button>
+    </div>
+  </header>
+
+  <main class="container main">
+    <section id="summarySection" class="summary-card hidden">
+      <div class="summary-row">
+        <div>
+          <p class="summary-label">Overall Attendance</p>
+          <p id="overallPercent" class="summary-percent">0%</p>
+        </div>
+        <div class="summary-stats">
+          <p><span id="overallAttended">0</span> / <span id="overallConducted">0</span> classes</p>
+          <p class="muted">Across <span id="subjectCount">0</span> subjects</p>
+        </div>
+      </div>
+      <div class="progress-bar">
+        <div id="overallProgress" class="progress-fill" style="width:0%"></div>
+      </div>
+    </section>
+
+    <section id="emptyState" class="empty-state">
+      <p class="empty-emoji">📚</p>
+      <h2>No subjects yet</h2>
+      <p class="muted">Click "Add Subject" to start tracking your attendance.</p>
+    </section>
+
+    <section id="subjectsGrid" class="subjects-grid"></section>
+  </main>
+
+  <div id="subjectModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <h2 id="modalTitle">Add Subject</h2>
+      <form id="subjectForm" novalidate>
+        <div class="field">
+          <label for="subjectName">Subject Name</label>
+          <input type="text" id="subjectName" maxlength="60" required />
+          <span class="error" id="err-name"></span>
+        </div>
+        <div class="field">
+          <label for="estimatedClasses">Estimated Monthly Classes</label>
+          <input type="number" id="estimatedClasses" min="1" max="500" required />
+          <span class="error" id="err-estimated"></span>
+        </div>
+        <div class="field">
+          <label for="classesConducted">Total Classes Conducted</label>
+          <input type="number" id="classesConducted" min="0" max="500" required />
+          <span class="error" id="err-conducted"></span>
+        </div>
+        <div class="field">
+          <label for="classesAttended">Classes Attended</label>
+          <input type="number" id="classesAttended" min="0" max="500" required />
+          <span class="error" id="err-attended"></span>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancelBtn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content modal-small">
+      <h2>Delete subject?</h2>
+      <p id="confirmText" class="muted">This will permanently remove the subject and its attendance data.</p>
+      <div class="modal-actions">
+        <button type="button" id="confirmCancel" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="confirmDelete" class="btn btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/script.js"></script>
+</body>
+</html>
