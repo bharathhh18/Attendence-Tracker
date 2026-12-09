@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -309,7 +308,6 @@ def delete_attendance(attendance_id: int):
     if cursor.rowcount == 0:
         connection.close()
         raise HTTPException(404, "Attendance record not found")
-
     connection.commit()
     connection.close()
 
