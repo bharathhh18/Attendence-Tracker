@@ -1,15 +1,57 @@
-
 const API_URL = "http://127.0.0.1:8000";
 const REQUIRED_PERCENT = 75;
 
-// Backend API communication
+// ================= AUTHENTICATION =================
+
+const token = localStorage.getItem("access_token");
+
+if (!token) {
+  window.location.href = "auth.html";
+}
+
+// Display logged-in user's name
+const welcomeUser = document.getElementById("welcomeUser");
+
+if (welcomeUser) {
+  const userName = localStorage.getItem("user_name");
+  welcomeUser.textContent = userName
+    ? "Welcome, " + userName
+    : "Welcome!";
+}
+
+// Logout
+const logoutBtn = document.getElementById("logoutBtn");
+
+if (logoutBtn) {
+  logoutBtn.addEventListener("click", function () {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("user_name");
+
+    window.location.href = "auth.html";
+  });
+}
+
+// ================= API COMMUNICATION =================
+
 async function apiRequest(path, options = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(API_URL + path, {
+    ...options,
     headers: {
       "Content-Type": "application/json",
+      Authorization: "Bearer " + token,
+      ...options.headers,
     },
-    ...options,
   });
+
+  // Handle invalid or expired token
+  if (response.status === 401 || response.status === 403) {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("user_name");
+
+    window.location.href = "auth.html";
+
+    throw new Error("Session expired. Please login again.");
+  }
 
   const data = await response.json();
 
@@ -19,7 +61,9 @@ async function apiRequest(path, options = {}) {
     if (typeof data.detail === "string") {
       message = data.detail;
     } else if (Array.isArray(data.detail)) {
-      message = data.detail.map((item) => item.msg).join(", ");
+      message = data.detail.map(function (item) {
+        return item.msg;
+      }).join(", ");
     }
 
     throw new Error(message);
@@ -28,37 +72,41 @@ async function apiRequest(path, options = {}) {
   return data;
 }
 
-// API methods replacing LocalStorage
+// ================= SUBJECT API METHODS =================
+
 const storage = {
-  loadAll() {
+  loadAll: function () {
     return apiRequest("/subjects");
   },
 
-  create(subject) {
+  create: function (subject) {
     return apiRequest("/subjects", {
       method: "POST",
       body: JSON.stringify(subject),
     });
   },
 
-  update(id, subject) {
-    return apiRequest(`/subjects/${id}`, {
+  update: function (id, subject) {
+    return apiRequest("/subjects/" + id, {
       method: "PUT",
       body: JSON.stringify(subject),
     });
   },
 
-  remove(id) {
-    return apiRequest(`/subjects/${id}`, {
+  remove: function (id) {
+    return apiRequest("/subjects/" + id, {
       method: "DELETE",
     });
   },
 };
 
+// ================= APP VARIABLES =================
+
 let subjects = [];
 let editingId = null;
 let deletingId = null;
 
+// HTML elements
 const el = {
   addBtn: document.getElementById("addSubjectBtn"),
   grid: document.getElementById("subjectsGrid"),
@@ -69,19 +117,25 @@ const el = {
   overallConducted: document.getElementById("overallConducted"),
   overallProgress: document.getElementById("overallProgress"),
   subjectCount: document.getElementById("subjectCount"),
+
   modal: document.getElementById("subjectModal"),
   modalTitle: document.getElementById("modalTitle"),
   form: document.getElementById("subjectForm"),
+
   inputName: document.getElementById("subjectName"),
   inputEstimated: document.getElementById("estimatedClasses"),
   inputConducted: document.getElementById("classesConducted"),
   inputAttended: document.getElementById("classesAttended"),
+
   cancelBtn: document.getElementById("cancelBtn"),
+
   confirmModal: document.getElementById("confirmModal"),
   confirmText: document.getElementById("confirmText"),
   confirmCancel: document.getElementById("confirmCancel"),
   confirmDelete: document.getElementById("confirmDelete"),
 };
+
+// ================= HELPER FUNCTIONS =================
 
 function formatDate(iso) {
   if (!iso) return "—";
@@ -97,14 +151,26 @@ function formatDate(iso) {
 
 function getStatus(percent) {
   if (percent >= 75) {
-    return { key: "safe", label: "Safe", icon: "🟢" };
+    return {
+      key: "safe",
+      label: "Safe",
+      icon: "🟢",
+    };
   }
 
   if (percent >= 60) {
-    return { key: "warning", label: "Warning", icon: "🟡" };
+    return {
+      key: "warning",
+      label: "Warning",
+      icon: "🟡",
+    };
   }
 
-  return { key: "danger", label: "Critical", icon: "🔴" };
+  return {
+    key: "danger",
+    label: "Critical",
+    icon: "🔴",
+  };
 }
 
 function calcPercent(attended, conducted) {
@@ -118,7 +184,9 @@ function classesToReachTarget(attended, conducted) {
 
   if (percent >= REQUIRED_PERCENT) return 0;
 
-  const needed = Math.ceil((0.75 * conducted - attended) / 0.25);
+  const needed = Math.ceil(
+    (0.75 * conducted - attended) / 0.25
+  );
 
   return Math.max(0, needed);
 }
@@ -133,6 +201,8 @@ function classesCanSkip(attended, conducted) {
     Math.floor((attended - 0.75 * conducted) / 0.75)
   );
 }
+
+// ================= RENDER FUNCTIONS =================
 
 function render() {
   renderSummary();
@@ -149,15 +219,13 @@ function renderSummary() {
   el.emptyState.classList.add("hidden");
   el.summarySection.classList.remove("hidden");
 
-  const totalAttended = subjects.reduce(
-    (sum, s) => sum + s.attended,
-    0
-  );
+  const totalAttended = subjects.reduce(function (sum, s) {
+    return sum + s.attended;
+  }, 0);
 
-  const totalConducted = subjects.reduce(
-    (sum, s) => sum + s.conducted,
-    0
-  );
+  const totalConducted = subjects.reduce(function (sum, s) {
+    return sum + s.conducted;
+  }, 0);
 
   const percent = calcPercent(totalAttended, totalConducted);
   const status = getStatus(percent);
@@ -167,14 +235,17 @@ function renderSummary() {
   el.overallConducted.textContent = totalConducted;
   el.subjectCount.textContent = subjects.length;
 
-  el.overallProgress.style.width = Math.min(percent, 100) + "%";
-  el.overallProgress.className = "progress-fill " + status.key;
+  el.overallProgress.style.width =
+    Math.min(percent, 100) + "%";
+
+  el.overallProgress.className =
+    "progress-fill " + status.key;
 }
 
 function renderSubjects() {
   el.grid.innerHTML = "";
 
-  subjects.forEach((s) => {
+  subjects.forEach(function (s) {
     const percent = calcPercent(s.attended, s.conducted);
     const status = getStatus(percent);
 
@@ -183,58 +254,83 @@ function renderSubjects() {
     if (status.key === "safe") {
       const canSkip = classesCanSkip(s.attended, s.conducted);
 
-      hintText = `You can skip ${canSkip} class${canSkip === 1 ? "" : "es"} and stay ≥ 75%.`;
+      hintText =
+        "You can skip " + canSkip +
+        " class" + (canSkip === 1 ? "" : "es") +
+        " and stay ≥ 75%.";
     } else {
-      const need = classesToReachTarget(s.attended, s.conducted);
+      const need = classesToReachTarget(
+        s.attended,
+        s.conducted
+      );
 
-      hintText = `Attend the next ${need} class${need === 1 ? "" : "es"} to reach 75%.`;
+      hintText =
+        "Attend the next " + need +
+        " class" + (need === 1 ? "" : "es") +
+        " to reach 75%.";
     }
 
     const card = document.createElement("article");
     card.className = "subject-card";
 
-    card.innerHTML = `
-      <div class="subject-card-header">
-        <div>
-          <div class="subject-name"></div>
-          <span class="badge ${status.key}">${status.icon} ${status.label}</span>
-        </div>
-        <div class="subject-actions">
-          <button class="btn-icon" data-action="edit">Edit</button>
-          <button class="btn-icon" data-action="delete">Delete</button>
-        </div>
-      </div>
+    card.innerHTML =
+      '<div class="subject-card-header">' +
+        '<div>' +
+          '<div class="subject-name"></div>' +
+          '<span class="badge ' + status.key + '">' +
+            status.icon + " " + status.label +
+          '</span>' +
+        '</div>' +
 
-      <div class="subject-percent ${status.key}">${percent.toFixed(1)}%</div>
+        '<div class="subject-actions">' +
+          '<button class="btn-icon" data-action="edit">Edit</button>' +
+          '<button class="btn-icon" data-action="delete">Delete</button>' +
+        '</div>' +
+      '</div>' +
 
-      <div class="progress-bar">
-        <div class="progress-fill ${status.key}" style="width:${Math.min(percent, 100)}%"></div>
-      </div>
+      '<div class="subject-percent ' + status.key + '">' +
+        percent.toFixed(1) + "%" +
+      '</div>' +
 
-      <div class="subject-meta">
-        <span>Attended: <strong>${s.attended}</strong> of <strong>${s.conducted}</strong> conducted</span>
-        <span>Conducted: ${s.conducted} of ${s.estimated} estimated classes</span>
-        <span>Last updated: ${formatDate(s.updatedAt)}</span>
-      </div>
+      '<div class="progress-bar">' +
+        '<div class="progress-fill ' + status.key +
+        '" style="width:' + Math.min(percent, 100) + '%"></div>' +
+      '</div>' +
 
-      <div class="subject-hint ${status.key}">${hintText}</div>
-    `;
+      '<div class="subject-meta">' +
+        '<span>Attended: <strong>' + s.attended +
+        '</strong> of <strong>' + s.conducted +
+        '</strong> conducted</span>' +
+
+        '<span>Conducted: ' + s.conducted +
+        ' of ' + s.estimated + ' estimated classes</span>' +
+
+        '<span>Last updated: ' + formatDate(s.updatedAt) +
+        '</span>' +
+      '</div>' +
+
+      '<div class="subject-hint ' + status.key + '">' +
+        hintText +
+      '</div>';
 
     card.querySelector(".subject-name").textContent = s.name;
 
-    card
-      .querySelector('[data-action="edit"]')
-      .addEventListener("click", () => openEditModal(s.id));
+    card.querySelector('[data-action="edit"]')
+      .addEventListener("click", function () {
+        openEditModal(s.id);
+      });
 
-    card
-      .querySelector('[data-action="delete"]')
-      .addEventListener("click", () => askDelete(s.id));
+    card.querySelector('[data-action="delete"]')
+      .addEventListener("click", function () {
+        askDelete(s.id);
+      });
 
     el.grid.appendChild(card);
   });
 }
 
-// Open add subject modal
+// ================= ADD SUBJECT =================
+
 function openAddModal() {
   editingId = null;
 
@@ -247,9 +343,12 @@ function openAddModal() {
   el.inputName.focus();
 }
 
-// Open edit subject modal
+// ================= EDIT SUBJECT =================
+
 function openEditModal(id) {
-  const s = subjects.find((x) => x.id === id);
+  const s = subjects.find(function (x) {
+    return x.id === id;
+  });
 
   if (!s) return;
 
@@ -267,25 +366,24 @@ function openEditModal(id) {
   el.modal.classList.remove("hidden");
 }
 
-// Close subject modal
 function closeModal() {
   el.modal.classList.add("hidden");
   editingId = null;
 }
 
-// Clear validation errors
+// ================= FORM VALIDATION =================
+
 function clearErrors() {
   [
     "err-name",
     "err-estimated",
     "err-conducted",
     "err-attended",
-  ].forEach((id) => {
+  ].forEach(function (id) {
     document.getElementById(id).textContent = "";
   });
 }
 
-// Validate form inputs
 function validateForm() {
   clearErrors();
 
@@ -324,31 +422,37 @@ function validateForm() {
     ok = false;
   }
 
-  if (ok) {
-    if (conducted > estimated) {
-      document.getElementById("err-conducted").textContent =
-        "Conducted cannot be greater than estimated monthly classes.";
+  if (ok && conducted > estimated) {
+    document.getElementById("err-conducted").textContent =
+      "Conducted cannot be greater than estimated monthly classes.";
 
-      ok = false;
-    }
-
-    if (attended > conducted) {
-      document.getElementById("err-attended").textContent =
-        "Attended cannot be greater than conducted classes.";
-
-      ok = false;
-    }
+    ok = false;
   }
 
-  if (!ok) return { ok: false };
+  if (ok && attended > conducted) {
+    document.getElementById("err-attended").textContent =
+      "Attended cannot be greater than conducted classes.";
+
+    ok = false;
+  }
+
+  if (!ok) {
+    return { ok: false };
+  }
 
   return {
     ok: true,
-    data: { name, estimated, conducted, attended },
+    data: {
+      name: name,
+      estimated: estimated,
+      conducted: conducted,
+      attended: attended,
+    },
   };
 }
 
-// Add or update subject through backend
+// ================= SAVE SUBJECT =================
+
 async function handleSubmit(event) {
   event.preventDefault();
 
@@ -356,22 +460,18 @@ async function handleSubmit(event) {
 
   if (!result.ok) return;
 
-  const { name, estimated, conducted, attended } = result.data;
-
-  const subjectData = {
-    name,
-    estimated,
-    conducted,
-    attended,
-  };
+  const subjectData = result.data;
 
   try {
     if (editingId !== null) {
-      const response = await storage.update(editingId, subjectData);
-
-      subjects = subjects.map((s) =>
-        s.id === editingId ? response.subject : s
+      const response = await storage.update(
+        editingId,
+        subjectData
       );
+
+      subjects = subjects.map(function (s) {
+        return s.id === editingId ? response.subject : s;
+      });
     } else {
       const response = await storage.create(subjectData);
 
@@ -380,65 +480,75 @@ async function handleSubmit(event) {
 
     closeModal();
     render();
+
   } catch (error) {
-    document.getElementById("err-name").textContent = error.message;
+    document.getElementById("err-name").textContent =
+      error.message;
   }
 }
 
-// Ask before deleting subject
+// ================= DELETE SUBJECT =================
+
 function askDelete(id) {
-  const s = subjects.find((x) => x.id === id);
+  const s = subjects.find(function (x) {
+    return x.id === id;
+  });
 
   if (!s) return;
 
   deletingId = id;
 
   el.confirmText.textContent =
-    `This will permanently remove "${s.name}" and its attendance data.`;
+    'This will permanently remove "' + s.name +
+    '" and its attendance data.';
 
   el.confirmModal.classList.remove("hidden");
 }
 
-// Close delete confirmation
 function closeConfirm() {
   el.confirmModal.classList.add("hidden");
   deletingId = null;
 }
 
-// Delete subject through backend
 async function confirmDelete() {
   if (deletingId === null) return;
 
   try {
     await storage.remove(deletingId);
 
-    subjects = subjects.filter(
-      (s) => s.id !== deletingId
-    );
+    subjects = subjects.filter(function (s) {
+      return s.id !== deletingId;
+    });
 
     closeConfirm();
     render();
+
   } catch (error) {
     el.confirmText.textContent = error.message;
   }
 }
 
-// Event listeners
+// ================= EVENT LISTENERS =================
+
 el.addBtn.addEventListener("click", openAddModal);
 el.cancelBtn.addEventListener("click", closeModal);
 el.form.addEventListener("submit", handleSubmit);
 el.confirmCancel.addEventListener("click", closeConfirm);
 el.confirmDelete.addEventListener("click", confirmDelete);
 
-el.modal.addEventListener("click", (e) => {
-  if (e.target === el.modal) closeModal();
+el.modal.addEventListener("click", function (e) {
+  if (e.target === el.modal) {
+    closeModal();
+  }
 });
 
-el.confirmModal.addEventListener("click", (e) => {
-  if (e.target === el.confirmModal) closeConfirm();
+el.confirmModal.addEventListener("click", function (e) {
+  if (e.target === el.confirmModal) {
+    closeConfirm();
+  }
 });
 
-document.addEventListener("keydown", (e) => {
+document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
 
   if (!el.modal.classList.contains("hidden")) {
@@ -450,13 +560,19 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Load subjects from backend when page opens
+// ================= INITIALIZE APP =================
+
 async function initialize() {
+  if (!token) return;
+
   try {
     subjects = await storage.loadAll();
     render();
+
   } catch (error) {
     console.error("Could not load subjects:", error);
+
+    if (!localStorage.getItem("access_token")) return;
 
     alert(
       "Could not connect to the backend. Make sure FastAPI is running."
