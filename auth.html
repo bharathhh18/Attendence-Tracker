@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Attendance Tracker - Account</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <main class="auth-container">
+
+        <div class="auth-card">
+
+            <h1>Attendance Tracker</h1>
+            <p class="subtitle">Stay above 75%</p>
+
+            <div id="loginSection">
+
+                <h2>Welcome back</h2>
+                <p class="muted">Login to your account</p>
+
+                <form id="loginForm">
+
+                    <div class="field">
+                        <label>Email</label>
+                        <input
+                            type="email"
+                            id="loginEmail"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label>Password</label>
+                        <input
+                            type="password"
+                            id="loginPassword"
+                            required
+                        >
+                    </div>
+
+                    <p id="loginError" class="error"></p>
+
+                    <button class="btn btn-primary auth-btn">
+                        Login
+                    </button>
+
+                </form>
+
+                <p class="auth-switch">
+                    Don't have an account?
+                    <a href="#" id="showRegister">Register</a>
+                </p>
+
+            </div>
+
+
+            <div id="registerSection" class="hidden">
+
+                <h2>Create account</h2>
+                <p class="muted">Start tracking your attendance</p>
+
+                <form id="registerForm">
+
+                    <div class="field">
+                        <label>Name</label>
+                        <input
+                            type="text"
+                            id="registerName"
+                            maxlength="100"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label>Email</label>
+                        <input
+                            type="email"
+                            id="registerEmail"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label>Password</label>
+                        <input
+                            type="password"
+                            id="registerPassword"
+                            minlength="8"
+                            maxlength="128"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label>Confirm Password</label>
+                        <input
+                            type="password"
+                            id="confirmPassword"
+                            required
+                        >
+                    </div>
+
+                    <p id="registerError" class="error"></p>
+
+                    <button class="btn btn-primary auth-btn">
+                        Register
+                    </button>
+
+                </form>
+
+                <p class="auth-switch">
+                    Already have an account?
+                    <a href="#" id="showLogin">Login</a>
+                </p>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <script src="auth.js"></script>
+
+</body>
+</html>
