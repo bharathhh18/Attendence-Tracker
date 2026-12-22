@@ -1,13 +1,21 @@
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
+from datetime import datetime, timezone
+
 from database import engine, Base, get_db
-from database_models import Subject
+from database_models import User, Subject
+from schemas import RegisterData, LoginData, SubjectData
+
+from auth import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    get_current_user
+)
 
 
 # DATABASE TABLE CREATION
@@ -25,24 +33,33 @@ app.add_middleware(
         "http://127.0.0.1:5500",
         "http://localhost:5500",
         "http://127.0.0.1:5501",
-        "http://localhost:5501",
+        "http://localhost:5501"
     ],
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["*"]
 )
 
 
-# REQUEST MODEL
-class SubjectData(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    estimated: int = Field(ge=1)
-    conducted: int = Field(ge=0)
-    attended: int = Field(ge=0)
-
-
 # HELPER FUNCTIONS
+def current_time():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def format_subject(subject):
+    return {
+        "id": subject.id,
+        "name": subject.name,
+        "estimated": subject.estimated,
+        "conducted": subject.conducted,
+        "attended": subject.attended,
+        "createdAt": subject.created_at,
+        "updatedAt": subject.updated_at
+    }
+
+
 def validate_counts(subject):
+
     if subject.conducted > subject.estimated:
         raise HTTPException(
             status_code=400,
@@ -56,47 +73,135 @@ def validate_counts(subject):
         )
 
 
-def current_time():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def format_subject(subject):
-    return {
-        "id": subject.id,
-        "name": subject.name,
-        "estimated": subject.estimated,
-        "conducted": subject.conducted,
-        "attended": subject.attended,
-        "createdAt": subject.created_at,
-        "updatedAt": subject.updated_at,
-    }
-
-
 # HOME
 @app.get("/")
 def home():
-    return {"message": "Attendance Tracker backend is running!"}
+    return {
+        "message": "Attendance Tracker backend is running!"
+    }
 
 
-# 1. GET ALL SUBJECTS
+# ==================================
+# AUTHENTICATION
+# ==================================
+
+
+# 1. REGISTER
+@app.post("/register")
+def register(
+    data: RegisterData,
+    db: Session = Depends(get_db)
+):
+
+    name = data.name.strip()
+
+    if not name:
+        raise HTTPException(
+            status_code=400,
+            detail="Name cannot be empty"
+        )
+
+    existing_user = db.query(User).filter(
+        User.email == str(data.email).lower()
+    ).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered"
+        )
+
+    new_user = User(
+        name=name,
+        email=str(data.email).lower(),
+        hashed_password=hash_password(data.password)
+    )
+
+    db.add(new_user)
+
+    try:
+        db.commit()
+        db.refresh(new_user)
+
+        return {
+            "message": "Registration successful!"
+        }
+
+    except IntegrityError:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=409,
+            detail="Email already registered"
+        )
+
+
+# 2. LOGIN
+@app.post("/login")
+def login(
+    data: LoginData,
+    db: Session = Depends(get_db)
+):
+
+    user = db.query(User).filter(
+        User.email == str(data.email).lower()
+    ).first()
+
+    if not user or not verify_password(
+        data.password,
+        user.hashed_password
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect email or password"
+        )
+
+    access_token = create_access_token(user.id)
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email
+        }
+    }
+
+
+# ==================================
+# PROTECTED SUBJECT ROUTES
+# ==================================
+
+
+# 3. GET ALL SUBJECTS
 @app.get("/subjects")
-def get_subjects(db: Session = Depends(get_db)):
+def get_subjects(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
 
     subjects = (
         db.query(Subject)
+        .filter(Subject.user_id == current_user.id)
         .order_by(Subject.id)
         .all()
     )
 
-    return [format_subject(subject) for subject in subjects]
+    return [
+        format_subject(subject)
+        for subject in subjects
+    ]
 
 
-# 2. ADD SUBJECT
+# 4. ADD SUBJECT
 @app.post("/subjects")
 def create_subject(
     subject: SubjectData,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
+
     name = subject.name.strip()
 
     if not name:
@@ -115,7 +220,8 @@ def create_subject(
         conducted=subject.conducted,
         attended=subject.attended,
         created_at=now,
-        updated_at=now
+        updated_at=now,
+        user_id=current_user.id
     )
 
     try:
@@ -130,19 +236,22 @@ def create_subject(
 
     except IntegrityError:
         db.rollback()
+
         raise HTTPException(
             status_code=409,
             detail="Subject already exists"
         )
 
 
-# 3. EDIT SUBJECT
+# 5. EDIT SUBJECT
 @app.put("/subjects/{subject_id}")
 def update_subject(
     subject_id: int,
     subject: SubjectData,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
+
     name = subject.name.strip()
 
     if not name:
@@ -154,7 +263,8 @@ def update_subject(
     validate_counts(subject)
 
     existing = db.query(Subject).filter(
-        Subject.id == subject_id
+        Subject.id == subject_id,
+        Subject.user_id == current_user.id
     ).first()
 
     if existing is None:
@@ -180,20 +290,24 @@ def update_subject(
 
     except IntegrityError:
         db.rollback()
+
         raise HTTPException(
             status_code=409,
             detail="Subject name already exists"
         )
 
 
-# 4. DELETE SUBJECT
+# 6. DELETE SUBJECT
 @app.delete("/subjects/{subject_id}")
 def delete_subject(
     subject_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
 ):
+
     subject = db.query(Subject).filter(
-        Subject.id == subject_id
+        Subject.id == subject_id,
+        Subject.user_id == current_user.id
     ).first()
 
     if subject is None:
