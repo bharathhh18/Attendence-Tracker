@@ -81,11 +81,6 @@ def home():
     }
 
 
-# ==================================
-# AUTHENTICATION
-# ==================================
-
-
 # 1. REGISTER
 @app.post("/register")
 def register(
