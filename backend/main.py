@@ -96,6 +96,7 @@ def register(
             detail="Name cannot be empty"
         )
 
+    #Checking if user exist if yes raise HTTPException
     existing_user = db.query(User).filter(
         User.email == str(data.email).lower()
     ).first()
@@ -141,6 +142,9 @@ def login(
     user = db.query(User).filter(
         User.email == str(data.email).lower()
     ).first()
+
+    #Check if the user exists even user exists or password,email incorrect both gives same error message 
+    #In next i will make it correct
 
     if not user or not verify_password(
         data.password,
@@ -204,7 +208,7 @@ def create_subject(
             status_code=400,
             detail="Subject name cannot be empty"
         )
-
+    #Checks whether conducted is greater than estimated and attended is greater than conducted 
     validate_counts(subject)
 
     now = current_time()
