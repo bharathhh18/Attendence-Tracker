@@ -34,7 +34,7 @@ app.add_middleware(
         "http://localhost:5500",
         "http://127.0.0.1:5501",
         "http://localhost:5501",
-        "https://attendence-tracker-frontend.vercel.app"
+        "https://trackyourattendancehere.vercel.app"
     ],
     allow_credentials=True,
     allow_methods=["*"],
