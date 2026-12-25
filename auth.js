@@ -1,4 +1,4 @@
-const API_URL = "https://attendance-tracker-ct4y.onrender.com";
+const API_URL = "https://attendence-tracker-ct4j.onrender.com";
 
 const loginSection = document.getElementById("loginSection");
 const registerSection = document.getElementById("registerSection");
