@@ -322,3 +322,7 @@ def delete_subject(
     return {
         "message": "Subject deleted successfully!"
     }
+#Checking backend health 
+@app.get("/health")
+def health_check():
+    return {"status": "healthy"}
